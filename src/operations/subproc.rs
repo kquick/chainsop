@@ -38,7 +38,9 @@ impl SubProcOperation {
                     .into_string()
                     .unwrap_or("{an-exe}".to_string())),
             exec : executing.clone(),
-            args : get_base_args(&executing).iter().map(|x| x.into()).collect(),
+            args : (executing.head_arg.iter()
+                    .chain(get_base_args(&executing).iter())
+                    .map(|x| x.into()).collect()),
             env : EnvSpec::StdEnv,
             files : FileTransformation::new(),
         }
@@ -587,6 +589,84 @@ mod tests {
                                    dir: Some(PathBuf::from("sub/dir")),
                    }]);
     }
+
+    #[test]
+    fn test_set_head_arg() -> () {
+        let mut op = SubProcOperation::new(
+                &Executable::new(&"test-cmd",
+                    ExeFileSpec::NoFileUsed,
+                    ExeFileSpec::NoFileUsed)
+                    .push_arg("exe_arg_before")
+                    .set_head_arg("first")
+                    .unwrap()
+                    .push_arg("exe_arg_after")
+                )
+            .set_dir("sub/dir")
+            .push_arg("subproc_arg")
+            .clone();
+
+        let executor = ArgCollector::new();
+        let result = op.execute(&executor, &None::<PathBuf>);
+        assert!(match result {
+            Ok(ActualFile::NoActualFile) => true,
+            _ => false
+        });
+        let collected = executor.0.into_inner();
+        assert_eq!(collected,
+                   vec![ RunExec { name: "test-cmd".into(),
+                                   exe: "test-cmd".into(),
+                                   args: ["first", "exe_arg_before", "exe_arg_after", "subproc_arg"
+                                   ].map(Into::<OsString>::into).to_vec(),
+                                   env: EnvSpec::StdEnv,
+                                   dir: Some(PathBuf::from("sub/dir")),
+                   }]);
+    }
+
+    #[test]
+    fn test_set_head_arg_disallows_overwrite() -> () {
+        let exe = Executable::new(
+                    &"test-cmd",
+                    ExeFileSpec::NoFileUsed,
+                    ExeFileSpec::NoFileUsed)
+                    .set_head_arg("first")
+                    .unwrap()
+                    .set_head_arg("second");
+        assert!(exe.is_err())
+    }
+
+    #[test]
+    fn test_overwrite_head_arg() -> () {
+        let mut op = SubProcOperation::new(
+                &Executable::new(&"test-cmd",
+                    ExeFileSpec::NoFileUsed,
+                    ExeFileSpec::NoFileUsed)
+                    .push_arg("exe_arg_before")
+                    .set_head_arg("first")
+                    .unwrap()
+                    .overwrite_head_arg("second")
+                    .push_arg("exe_arg_after")
+                )
+            .set_dir("sub/dir")
+            .push_arg("subproc_arg")
+            .clone();
+
+        let executor = ArgCollector::new();
+        let result = op.execute(&executor, &None::<PathBuf>);
+        assert!(match result {
+            Ok(ActualFile::NoActualFile) => true,
+            _ => false
+        });
+        let collected = executor.0.into_inner();
+        assert_eq!(collected,
+                   vec![ RunExec { name: "test-cmd".into(),
+                                   exe: "test-cmd".into(),
+                                   args: ["second", "exe_arg_before", "exe_arg_after", "subproc_arg"
+                                   ].map(Into::<OsString>::into).to_vec(),
+                                   env: EnvSpec::StdEnv,
+                                   dir: Some(PathBuf::from("sub/dir")),
+                   }]);
+    }
+
 
 
 }

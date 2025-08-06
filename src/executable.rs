@@ -17,6 +17,8 @@ use crate::filehandling::ActualFile;
 #[derive(Debug,Clone)]
 pub struct Executable {
     pub exe_file : PathBuf,
+    /// Optionally, an argument that should always go in first position
+    pub head_arg: Option<String>,
     base_args : Vec<String>,
     inp_file : ExeFileSpec,
     out_file : ExeFileSpec,
@@ -116,9 +118,38 @@ impl Executable {
     {
         Executable {
             exe_file : exe.into(),
+            head_arg : None,
             base_args : Vec::new(),
             inp_file : inp_file.clone(),
             out_file : out_file.clone(),
+        }
+    }
+
+    /// Sets the "head" command-line argument, which will be first.  Fails if it was already set.
+    #[inline]
+    pub fn set_head_arg<T>(&self, arg: T) -> Result<Executable, String>
+    where T: Into<String>
+    {
+        if let Some(previous) = self.head_arg.clone() {
+            return Err(format!(
+                "set_head_arg: was already set to {}.  Use overwrite_head_arg to overwrite.",
+                previous))
+        }
+        Ok (Executable {
+            head_arg : Some(arg.into()),
+            ..self.clone()
+        })
+    }
+
+    /// Sets the "head" command-line argument, which will be first.  Overwrites if it was already
+    /// set.
+    #[inline]
+    pub fn overwrite_head_arg<T>(&self, arg: T) -> Executable
+    where T: Into<String>
+    {
+        Executable {
+            head_arg : Some(arg.into()),
+            ..self.clone()
         }
     }
 
